@@ -1,0 +1,361 @@
+<?xml version="1.0"?>
+<!--
+  PA2 araba galerisi. Çalıştırma:  ./build/pa2 scenes/gallery/scene.xml
+
+  Beş araba kendi döner platformlarında sergileniyor; her platformun hemen
+  üstünde bir lamba var. Bütün modeller Blender'da yapıldı (.blend dosyaları
+  models/ içinde):
+    room_floor.obj, room_walls.obj : üstü açık oda iki parça (farklı texture için),
+                    gerçek boyut (x ±16, z ±13, y 0..8), normaller içeri (room_parts.blend)
+    platform.obj  : silindir, yarıçap 1, y 0..1; XML'de (r, 0.3, r) ile ölçekleniyor
+    5 araba       : gerçek boyut (metre), tekerlekler y=0'da, merkez x=z=0
+
+  Spot ışığı: PDF formatında yok. Her platformun 4.5 m üstüne alçak bir point
+  light koyduk; I/d² azalması sayesinde platformda parlak bir ışık havuzu oluşuyor.
+
+  Gereksinim kontrol listesi:
+    [2]  Kapalı dünya       : zemin + duvarlar (instance 1, 12), collidable=false
+    [5]  ≥4 farklı OBJ      : 5 araba (+ zemin, duvarlar, platform)
+    [6]  Instancing         : platform 5 instance, farklı yer ve ölçekte
+         Dönen nesne        : 5 platform + 5 araba (<animation>)
+    [7]  Farklı texture'lar : zemin = mermer karo, duvar = panel + beton,
+                              platform = baklava desenli çelik, G63 = kamuflaj
+         2 texture blend    : material 8 (wall_panels + concrete, blend 0.35)
+    [9]  ≥4 materyal        : zemin, duvar, çelik, 5 araba boyası
+    [12] ≥3 ışık            : 7 point (5 lamba + dolgu + heykel) + 1 directional (+ ambient)
+    [13] Gölge              : directional ışık (çatı açık), dönen arabaların gölgesi de döner
+-->
+<scene>
+    <background>15 18 25</background>
+
+    <!-- Oda: x ±16, z ±13, yükseklik 8. Kamera duvara yapışmasın diye sınır biraz içeride. -->
+    <worldbounds>
+        <min>-15.5 0.5 -12.5</min>
+        <max>15.5 7.5 12.5</max>
+    </worldbounds>
+
+    <camera>
+        <position>0 1.7 11.5</position>
+        <gaze>0 -0.12 -1</gaze>
+        <up>0 1 0</up>
+        <fov>60.0</fov>
+        <neardistance>0.1</neardistance>
+        <fardistance>100.0</fardistance>
+        <imageresolution>1280 720</imageresolution>
+    </camera>
+
+    <lights>
+        <ambientlight>20 20 20</ambientlight>
+
+        <!-- "Spot" lambalar: her platformun 4.5 m üstünde -->
+        <pointlight id="1">
+            <position>-10 4.5 -5</position>
+            <intensity>650 630 580</intensity>
+        </pointlight>
+        <pointlight id="2">
+            <position>0 4.5 -5</position>
+            <intensity>650 630 580</intensity>
+        </pointlight>
+        <pointlight id="3">
+            <position>10 4.5 -5</position>
+            <intensity>650 630 580</intensity>
+        </pointlight>
+        <pointlight id="4">
+            <position>-5 4.5 5</position>
+            <intensity>650 630 580</intensity>
+        </pointlight>
+        <pointlight id="5">
+            <position>5 4.5 5</position>
+            <intensity>650 630 580</intensity>
+        </pointlight>
+
+        <!-- Dolgu ışığı: girişin yukarısında. Arabaların girişe bakan yan yüzleri
+             tepedeki lambalardan ve güneşten ışık alamıyor; bu onları aydınlatır. -->
+        <pointlight id="7">
+            <position>0 7 10</position>
+            <intensity>3800 3800 3950</intensity>
+        </pointlight>
+
+        <!-- Heykel lambası: galerinin ortasındaki heykelin yüzünü önden aydınlatır -->
+        <pointlight id="8">
+            <position>0 4.2 2.6</position>
+            <intensity>520 500 470</intensity>
+        </pointlight>
+
+        <!-- Güneş: açık çatıdan giriyor, gölgeleri o düşürüyor. Gölge sadece BU ışığın
+             katkısını söndürür; lambalardan baskın olsun ki gölgeler net görünsün.
+             (Aynı sebeple texturefactor'ler düşük: PDF formülünde texture kısmı ışıktan,
+             dolayısıyla gölgeden de etkilenmez.) -->
+        <directionallight id="6">
+            <direction>-0.6 -1.0 -0.35</direction>
+            <intensity>210 205 192</intensity>
+        </directionallight>
+    </lights>
+
+    <textures>
+        <texture id="1">textures/marble_tiles.png</texture>
+        <texture id="2">textures/wall_panels.png</texture>
+        <texture id="3">textures/concrete.png</texture>
+        <texture id="4">textures/diamond_plate.png</texture>
+        <texture id="5">textures/camo.png</texture>
+        <texture id="6">textures/face.png</texture>
+    </textures>
+
+    <materials>
+        <!-- 1: zemin (cilalı mermer karo, parlak). Diffuse = texture'ın ortalama rengi:
+             aydınlatma kısmı da texture ile aynı tonda olsun diye. -->
+        <material id="1">
+            <ambient>0.13 0.13 0.12</ambient>
+            <diffuse>0.53 0.52 0.5</diffuse>
+            <specular>0.6 0.6 0.6</specular>
+            <phongexponent>96</phongexponent>
+            <mirrorreflectance>0 0 0</mirrorreflectance>
+            <texturefactor>0.5</texturefactor>
+            <textureid>1</textureid>
+        </material>
+        <!-- 8: duvarlar (İKİ texture karışımı: panel + beton) -->
+        <material id="8">
+            <ambient>0.09 0.09 0.09</ambient>
+            <diffuse>0.37 0.37 0.35</diffuse>
+            <specular>0.08 0.08 0.08</specular>
+            <phongexponent>8</phongexponent>
+            <mirrorreflectance>0 0 0</mirrorreflectance>
+            <texturefactor>0.5</texturefactor>
+            <texture1id>2</texture1id>
+            <texture2id>3</texture2id>
+            <textureblend>0.35</textureblend>
+        </material>
+        <!-- 2: platform (baklava desenli çelik sac, parlak) -->
+        <material id="2">
+            <ambient>0.14 0.15 0.15</ambient>
+            <diffuse>0.56 0.59 0.61</diffuse>
+            <specular>0.8 0.8 0.8</specular>
+            <phongexponent>64</phongexponent>
+            <mirrorreflectance>0 0 0</mirrorreflectance>
+            <texturefactor>0.5</texturefactor>
+            <textureid>4</textureid>
+        </material>
+        <!-- 3: BMW E93, kırmızı metalik -->
+        <material id="3">
+            <ambient>0.22 0.02 0.02</ambient>
+            <diffuse>0.75 0.06 0.06</diffuse>
+            <specular>0.9 0.9 0.9</specular>
+            <phongexponent>96</phongexponent>
+            <mirrorreflectance>0 0 0</mirrorreflectance>
+            <texturefactor>0</texturefactor>
+        </material>
+        <!-- 4: BMW X5, lacivert -->
+        <material id="4">
+            <ambient>0.02 0.04 0.14</ambient>
+            <diffuse>0.05 0.12 0.45</diffuse>
+            <specular>0.9 0.9 0.9</specular>
+            <phongexponent>96</phongexponent>
+            <mirrorreflectance>0 0 0</mirrorreflectance>
+            <texturefactor>0</texturefactor>
+        </material>
+        <!-- 5: Mercedes G63, askeri kamuflaj (mat) -->
+        <material id="5">
+            <ambient>0.07 0.07 0.05</ambient>
+            <diffuse>0.29 0.28 0.22</diffuse>
+            <specular>0.15 0.15 0.15</specular>
+            <phongexponent>12</phongexponent>
+            <mirrorreflectance>0 0 0</mirrorreflectance>
+            <texturefactor>0.75</texturefactor>
+            <textureid>5</textureid>
+        </material>
+        <!-- 6: Mercedes Vito, beyaz -->
+        <material id="6">
+            <ambient>0.25 0.25 0.25</ambient>
+            <diffuse>0.85 0.85 0.85</diffuse>
+            <specular>0.6 0.6 0.6</specular>
+            <phongexponent>64</phongexponent>
+            <mirrorreflectance>0 0 0</mirrorreflectance>
+            <texturefactor>0</texturefactor>
+        </material>
+        <!-- 7: VW Passat, gümüş, çok parlak -->
+        <material id="7">
+            <ambient>0.22 0.22 0.23</ambient>
+            <diffuse>0.72 0.74 0.78</diffuse>
+            <specular>1.0 1.0 1.0</specular>
+            <phongexponent>128</phongexponent>
+            <mirrorreflectance>0 0 0</mirrorreflectance>
+            <texturefactor>0</texturefactor>
+        </material>
+        <!-- 9: heykelin gövdesi (lacivert takım elbise, mat) -->
+        <material id="9">
+            <ambient>0.04 0.05 0.08</ambient>
+            <diffuse>0.13 0.16 0.26</diffuse>
+            <specular>0.15 0.15 0.15</specular>
+            <phongexponent>16</phongexponent>
+            <mirrorreflectance>0 0 0</mirrorreflectance>
+            <texturefactor>0</texturefactor>
+        </material>
+        <!-- 10: heykelin kafası (yüz fotoğrafı, önden izdüşüm UV) -->
+        <material id="10">
+            <ambient>0.15 0.11 0.1</ambient>
+            <diffuse>0.62 0.45 0.42</diffuse>
+            <specular>0.2 0.2 0.2</specular>
+            <phongexponent>24</phongexponent>
+            <mirrorreflectance>0 0 0</mirrorreflectance>
+            <texturefactor>0.8</texturefactor>
+            <textureid>6</textureid>
+        </material>
+    </materials>
+
+    <transformations>
+        <!-- platform konumları (arka sıra z=-5, ön sıra z=+5) -->
+        <translation id="1">-10 0 -5</translation>
+        <translation id="2">0 0 -5</translation>
+        <translation id="3">10 0 -5</translation>
+        <translation id="4">-5 0 5</translation>
+        <translation id="5">5 0 5</translation>
+        <!-- platform ölçekleri: yarıçap arabanın boyuna göre, yükseklik 0.3 -->
+        <scaling id="2">2.9 0.3 2.9</scaling>
+        <scaling id="3">3.0 0.3 3.0</scaling>
+        <scaling id="4">3.1 0.3 3.1</scaling>
+        <scaling id="5">3.3 0.3 3.3</scaling>
+        <scaling id="6">3.0 0.3 3.0</scaling>
+
+        <!-- arabalar: platformun üstü (y = 0.3) -->
+        <translation id="6">-10 0.3 -5</translation>
+        <translation id="7">0 0.3 -5</translation>
+        <translation id="8">10 0.3 -5</translation>
+        <translation id="9">-5 0.3 5</translation>
+        <translation id="10">5 0.3 5</translation>
+        <!-- Arabalar 45° dönük başlar: çarpışma kutusu başlangıç matrisiyle bir kere
+             hesaplanıyor. 45°'deki kutu, dönen arabanın taradığı daireyi neredeyse
+             tamamen kapsar (kalan kısmı kameranın 0.25'lik payı karşılar). -->
+        <rotation id="1">45 0 1 0</rotation>
+
+        <!-- heykel: galerinin ortası. Kaide yerde (r 1.3, h 0.3), figür kaidenin üstünde.
+             Model 8.3 birim boyunda; 0.34 ile ~2.8 m'lik bir heykel olur. -->
+        <translation id="11">0 0 0</translation>
+        <scaling id="7">1.3 0.3 1.3</scaling>
+        <translation id="12">0 0.3 0</translation>
+        <scaling id="8">0.34 0.34 0.34</scaling>
+    </transformations>
+
+    <objects>
+        <mesh id="1">
+            <objfile>models/room_floor.obj</objfile>
+            <materialid>1</materialid>
+        </mesh>
+        <mesh id="8">
+            <objfile>models/room_walls.obj</objfile>
+            <materialid>8</materialid>
+        </mesh>
+        <mesh id="2">
+            <objfile>models/platform.obj</objfile>
+            <materialid>2</materialid>
+        </mesh>
+        <mesh id="3">
+            <objfile>models/bmw_e93.obj</objfile>
+            <materialid>3</materialid>
+        </mesh>
+        <mesh id="4">
+            <objfile>models/bmw_x5.obj</objfile>
+            <materialid>4</materialid>
+        </mesh>
+        <mesh id="5">
+            <objfile>models/mercedes_g63.obj</objfile>
+            <materialid>5</materialid>
+        </mesh>
+        <mesh id="6">
+            <objfile>models/mercedes_vito.obj</objfile>
+            <materialid>6</materialid>
+        </mesh>
+        <mesh id="7">
+            <objfile>models/vw_passat.obj</objfile>
+            <materialid>7</materialid>
+        </mesh>
+
+        <mesh id="9">
+            <objfile>models/human_body.obj</objfile>
+            <materialid>9</materialid>
+        </mesh>
+        <mesh id="10">
+            <objfile>models/human_head.obj</objfile>
+            <materialid>10</materialid>
+        </mesh>
+
+        <!-- Oda (zemin + duvarlar): içinde gezebilmek için collidable=false -->
+        <instance id="1">
+            <basemeshid>1</basemeshid>
+            <collidable>false</collidable>
+        </instance>
+        <instance id="12">
+            <basemeshid>8</basemeshid>
+            <collidable>false</collidable>
+        </instance>
+
+        <!-- Döner platformlar: aynı mesh, 5 farklı yer ve ölçek -->
+        <instance id="2">
+            <basemeshid>2</basemeshid>
+            <transformations>t1 s2</transformations>
+            <animation><axis>0 1 0</axis><speed>20</speed></animation>
+        </instance>
+        <instance id="3">
+            <basemeshid>2</basemeshid>
+            <transformations>t2 s3</transformations>
+            <animation><axis>0 1 0</axis><speed>-15</speed></animation>
+        </instance>
+        <instance id="4">
+            <basemeshid>2</basemeshid>
+            <transformations>t3 s4</transformations>
+            <animation><axis>0 1 0</axis><speed>25</speed></animation>
+        </instance>
+        <instance id="5">
+            <basemeshid>2</basemeshid>
+            <transformations>t4 s5</transformations>
+            <animation><axis>0 1 0</axis><speed>-20</speed></animation>
+        </instance>
+        <instance id="6">
+            <basemeshid>2</basemeshid>
+            <transformations>t5 s6</transformations>
+            <animation><axis>0 1 0</axis><speed>18</speed></animation>
+        </instance>
+
+        <!-- Arabalar: her biri kendi platformuyla AYNI hızda döner -->
+        <instance id="7">
+            <basemeshid>3</basemeshid>
+            <transformations>t6 r1</transformations>
+            <animation><axis>0 1 0</axis><speed>20</speed></animation>
+        </instance>
+        <instance id="8">
+            <basemeshid>4</basemeshid>
+            <transformations>t7 r1</transformations>
+            <animation><axis>0 1 0</axis><speed>-15</speed></animation>
+        </instance>
+        <instance id="9">
+            <basemeshid>5</basemeshid>
+            <transformations>t8 r1</transformations>
+            <animation><axis>0 1 0</axis><speed>25</speed></animation>
+        </instance>
+        <instance id="10">
+            <basemeshid>6</basemeshid>
+            <transformations>t9 r1</transformations>
+            <animation><axis>0 1 0</axis><speed>-20</speed></animation>
+        </instance>
+        <instance id="11">
+            <basemeshid>7</basemeshid>
+            <transformations>t10 r1</transformations>
+            <animation><axis>0 1 0</axis><speed>18</speed></animation>
+        </instance>
+
+        <!-- Galerinin ortasında heykel: kaide (platform mesh'inin 6. instance'ı, dönmüyor),
+             gövde ve kafa. Gövde ile kafa aynı dönüşümü kullanır; ayrı mesh olmalarının
+             sebebi farklı materyal (kafada yüz texture'ı) alabilmeleri. -->
+        <instance id="13">
+            <basemeshid>2</basemeshid>
+            <transformations>t11 s7</transformations>
+        </instance>
+        <instance id="14">
+            <basemeshid>9</basemeshid>
+            <transformations>t12 s8</transformations>
+        </instance>
+        <instance id="15">
+            <basemeshid>10</basemeshid>
+            <transformations>t12 s8</transformations>
+        </instance>
+    </objects>
+</scene>

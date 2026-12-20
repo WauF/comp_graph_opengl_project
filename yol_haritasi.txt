@@ -1,0 +1,12 @@
+#	Adım	                                    Ne göreceksin
+0	CMake + GLFW + glad + GLM	                Arka plan renginde boş pencere, ESC ile kapanır
+1	OBJ parser + VAO/VBO + MVP + depth test	    Blender'dan export ettiğin küp, rengi normale göre (n*0.5+0.5)
+2	XML parser (PA1'den) + instance'lar	        Tüm nesneler XML'deki yer/dönüş/ölçekte. Hepsi üst üste ise T·R·S sırası yanlış.
+3	FPS kamera + delta time	                    Fare ile bakış, WASD/oklarla gezme, scroll ile zoom (fov)
+4	Işıklar + Blinn-Phong + materyaller	        Ambient + point + directional ile aydınlanmış sahne, gölgesiz
+5	Texture + iki texture blend	                Dokulu yüzeyler. Doku ters duruyorsa stb flip eksik.
+6	Animasyon	                                Bir nesne kendi ekseninde döner, hızı FPS'ten bağımsız
+7	AABB çarpışma + worldbounds	                Kamera nesnelerin içine ve dünyanın dışına giremez
+8	Shadow mapping	                            Gölgeler. Benekli/çizgili gölge görürsen bias eksik demektir (shadow acne).
+9	Kendi sahnen (Blender'da 4+ model, XML)	    Teslim edilecek sahne
+10	Sağlamlık testi + FPS + README	            Farklı XML'lerle çökmeden açılıyor. Teslim.

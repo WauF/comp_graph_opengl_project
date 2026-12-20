@@ -1,0 +1,34 @@
+init:
+    scene = loadScene(xml)                  ← PA1'deki parser + mesh/instance/texture
+    for each mesh: OBJ oku → VAO/VBO'ya at   ← CPU'dan GPU'ya bir kere
+    for each texture: stb ile yükle → GPU
+    for each instance: M = T·R·S, AABB hesapla   ← çarpışma için bir kere
+    shader'ları derle (sahne + shadow)
+
+her kare:
+    dt = now - last                         ← tüm hareketler * dt
+    input:
+        mouse → yaw/pitch,  scroll → fov
+        WASD  → yeniPos = pos + dir*hız*dt
+        if yeniPos çarpışmıyorsa pos = yeniPos   ← AABB + worldbounds
+    animasyonlu instance'lar: açı += hız*dt
+
+    PASS 1 (shadow):                        ← ışığın gözünden, sadece derinlik
+        for each instance: draw(lightP * lightV * M) → shadow map texture
+
+    PASS 2 (sahne):                         ← kameranın gözünden
+        for each instance: draw(P * V * M)
+            vertex shader:   pozisyon, normal, uv → fragment'a
+            fragment shader:
+                color = ambient
+                for each light:
+                    if not inShadow(shadow map) → color += diffuse + specular   ← Blinn-Phong
+                color = clamp(color / 255)          ← ışıklar 0-255 ölçeğinde
+                color = mix(color, texture(uv), t)  ← texturefactor
+
+    swapBuffers
+
+
+PA1'deki trace() fonksiyonunun yerini fragment shader aldı: aynı formüller,
+sadece "her ışın için" değil "her piksel için GPU'da paralel" çalışıyor.
+Shadow ray'in yerini de shadow map aldı.
